@@ -149,9 +149,17 @@ export function VolumeChart({ volumes, order, unit = 'por rotación' }) {
           </div>
         );
       })}
-      <div className="heat-key" style={{ marginTop: 12 }}>
-        <i style={{ background: 'rgba(26,138,110,.16)', borderRight: '2px solid var(--good)' }} />
-        <span>Franja objetivo, series {unit}</span>
+      <div className="heat-key" style={{ marginTop: 12, flexWrap: 'wrap', gap: '6px 14px' }}>
+        {[
+          [{ background: 'rgba(26,138,110,.16)', borderRight: '2px solid var(--good)' }, `Franja objetivo, series ${unit}`],
+          [{ background: 'var(--good)', opacity: 0.8 }, 'Objetivo cumplido'],
+          [{ background: 'var(--warn)', opacity: 0.8 }, 'Por debajo: añade series, no peso'],
+          [{ background: 'var(--accent)', opacity: 0.25 }, 'Nada'],
+        ].map(([swatch, text]) => (
+          <span key={text} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+            <i style={swatch} />{text}
+          </span>
+        ))}
       </div>
     </>
   );
