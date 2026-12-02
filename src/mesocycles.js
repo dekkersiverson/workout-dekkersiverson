@@ -19,12 +19,12 @@ export const BLOCKS = [
   {
     id: 'M1', name: 'Acumulación I', kind: 'ramp', sessions: 13,
     window: '7 dic – 10 ene',
-    note: 'Primer bloque completo. Las series suben a lo largo de las rotaciones y la reserva baja de 3 a 0,5. Navidad cae aquí: si se pierde una semana, el bloque simplemente se alarga.',
+    note: 'Primer bloque completo. Arranca con los pesos que encontraste en E0, en lo bajo del rango. Las series suben a lo largo de las rotaciones y la reserva baja de 3 a 0,5. Navidad cae aquí: si se pierde una semana, el bloque simplemente se alarga.',
   },
   {
     id: 'M2', name: 'Acumulación II', kind: 'ramp', sessions: 13,
     window: '11 ene – 14 feb',
-    note: 'El bloque de más volumen: en la última rotación el cuarto ejercicio lleva una serie extra. Los básicos arrancan un escalón por debajo de donde terminó M1.',
+    note: 'El bloque de más volumen: en la última rotación el cuarto ejercicio lleva una serie extra. Cada ejercicio arranca con el último peso que completaste en M1, dos repeticiones por debajo: sin bajar el peso.',
     extraAccessorySet: true,
   },
   {

@@ -140,7 +140,34 @@ const deload = rx([['2026-12-01', [[60, 8], [60, 8], [60, 8]]]], { block: byId.M
 check('descarga al 60 % y mitad de series', deload.weight === 35 && deload.sets <= 2, `${deload.weight} × ${deload.sets}`);
 const afterDeload = rx([['2026-12-01', [[60, 7], [60, 7], [60, 7]], 3], ['2026-12-03', [[35, 6], [35, 6]], 4]],
   { block: byId.M2, spec: rotationSpec(byId.M2, 0) });
-check('tras la descarga, el bloque siguiente parte del peso real menos un escalón', afterDeload.weight === 57.5, `${afterDeload.weight}`);
+check('tras la descarga, el bloque siguiente reabre con el último peso completado, dos repeticiones por debajo',
+  afterDeload.weight === 60 && afterDeload.targetReps === 6, `${afterDeload.weight} × ${afterDeload.targetReps}`);
+
+// Reinicio de bloque: mismo peso, nunca un escalón por debajo.
+const open = (exercise, index, sessions, block = byId.M2) => prescribe({ exercise, exerciseIndex: index,
+  history: { [exercise.name]: sessions.flatMap(([date, sets]) => sets.map(([w, r], i) =>
+    ({ date, exercise: exercise.name, set: i + 1, reps: r, weight: w }))) },
+  block, spec: rotationSpec(block, 0) });
+const lat = PROGRAM.C.exercises.find((e) => e.name === 'Elevaciones laterales');   // 3 × 12-18, 1 kg
+const latOpen = open(lat, 3, [['2026-12-01', [[8, 15], [8, 15], [8, 15]]]]);
+check('el reinicio no baja el peso: laterales en 8 kg × 15 reabren en 8 kg × 13',
+  latOpen.status === 'restart' && latOpen.weight === 8 && latOpen.targetReps === 13, `${latOpen.weight} × ${latOpen.targetReps}`);
+check('y lo explica en español', /^Reinicio de bloque: 8 kg, el último peso que completaste, a 13 repeticiones/.test(latOpen.message)
+  && /sin bajar el peso/.test(latOpen.message), latOpen.message);
+const e0Open = open(sq, 0, [['2026-12-04', [[60, 8], [60, 8]]]], byId.M1);   // E0: dos series de tres
+check('E0 → M1: abre con el último peso de E0, en lo bajo del rango, no un escalón por debajo',
+  e0Open.weight === 60 && e0Open.targetReps === 6 && /el último que usaste/.test(e0Open.message),
+  `${e0Open.weight} × ${e0Open.targetReps}: ${e0Open.message}`);
+const cutOpen = open(sq, 0, [['2026-12-01', [[60, 8], [60, 8], [60, 8]]], ['2026-12-03', [[62.5, 6], [62.5, 5]]]]);
+check('una última sesión cortada con un peso nuevo reabre desde la última completa',
+  cutOpen.weight === 60 && cutOpen.targetReps === 6, `${cutOpen.weight} × ${cutOpen.targetReps}`);
+const curl = PROGRAM.B.exercises.find((e) => e.name === 'Curl con mancuernas');     // 2 × 10-15, 2 kg
+const curlOpen = open(curl, 6, [['2026-12-01', [[15, 12], [15, 12]]]]);
+check('el reinicio redondea hacia abajo, nunca hacia arriba (15 → 14 kg)', curlOpen.weight === 14, `${curlOpen.weight}`);
+const strengthOpen = open(sq, 0, [['2026-12-01', [[60, 8], [60, 8], [60, 8]]]], byId.M4);
+check('Fuerza reabre con el mismo peso, dentro de su rango más bajo',
+  strengthOpen.weight === 60 && strengthOpen.repRange === '4–6' && strengthOpen.targetReps === 6 && strengthOpen.sets === 2,
+  `${strengthOpen.weight} × ${strengthOpen.targetReps} (${strengthOpen.repRange}), ${strengthOpen.sets} series`);
 const fresh = prescribe({ exercise: sq, exerciseIndex: 0, history: {}, block: byId.E0, spec: rotationSpec(byId.E0, 0) });
 check('sin historial pide elegir peso, con mensaje en español', fresh.status === 'no_data' && /Sin historial/.test(fresh.message));
 const neck = PROGRAM.A.exercises.find((e) => e.name === 'Cuello: flexión');

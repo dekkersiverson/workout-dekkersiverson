@@ -111,7 +111,7 @@ export function prescribe({ exercise, exerciseIndex, history, block, spec }) {
 
   // ── Load ──────────────────────────────────────────────────────────────
   // A deload is not a performance. Measured from it, the next block would
-  // restart one increment below 60% of its load, a hold block would hold 60%,
+  // restart at 60% of its load, a hold block would hold 60%,
   // and a second deload set would take 60% of 60%.
   const past = sessionHistory(history, exercise.name, exercise.sets).filter((s) => !s.deload);
   const last = past[0];
@@ -160,10 +160,24 @@ export function prescribe({ exercise, exerciseIndex, history, block, spec }) {
       message: `Reinicio de bloque: ${exercise.restart} kg` };
   }
 
+  // A new block reopens at the load of the last completed session, two reps
+  // under its floor (never below the range): about RIR 3, so the first rotation
+  // is easy without giving weight back. Stepping the load down instead cost
+  // more than a four-rotation block could earn back — on a light dumbbell one
+  // step is a large share of the load — and lifts went in circles in the
+  // original app. Going all the way to the bottom of a wide range would only
+  // re-create the circle in reps. A final session cut short at a new load is
+  // not a finish to reopen from, and the load rounds down, never up.
+  // E0's two sets never complete a three-set exercise, so M1 opens at the last
+  // load used in E0, at the bottom of the range — the weights E0 was for finding.
   if (firstExposure && block.kind === 'ramp') {
-    return { ...base, targetReps: lo,
-      weight: round(Math.max(last.load - meta.increment, meta.increment)), status: 'restart', lastSummary,
-      message: 'Reinicio de bloque: un escalón por debajo de donde terminó el anterior' };
+    const finished = past.find((s) => s.complete);
+    const step = meta.increment || 0.5;
+    const weight = Math.max(step, Math.floor((finished ? finished.load : last.load) / step + 1e-9) * step);
+    const targetReps = Math.min(Math.max(lo, (finished ? finished.minReps : lo) - 2), hi);
+    return { ...base, targetReps, weight, status: 'restart', lastSummary,
+      message: `Reinicio de bloque: ${weight} kg, ${finished ? 'el último peso que completaste' : 'el último que usaste'}, `
+        + `a ${targetReps} repeticiones. Primera rotación suave, sin bajar el peso` };
   }
 
   const extraNote = last.extras
