@@ -79,6 +79,15 @@ function SetLogger({ exercise, prescription, loggedSets, day, block, spec, onLog
     onLogged?.(`${exercise.name}: serie ${i + 1} deshecha`);
   };
 
+  // Quitar la última fila extra, solo mientras siga vacía: una serie registrada
+  // hay que deshacerla antes, y las filas prescritas nunca se quitan.
+  const removable = rowCount > prescription.sets && !loggedSets[rowCount - 1];
+  const removeRow = () => {
+    const last = rowCount - 1;
+    setExtraSlots(last - prescription.sets);
+    setDrafts(({ [last]: _, ...rest }) => rest);
+  };
+
   const anyLogged = loggedSets.some((s) => s?.id);
 
   return (
@@ -126,6 +135,11 @@ function SetLogger({ exercise, prescription, loggedSets, day, block, spec, onLog
         <button className="btn small ghost" onClick={() => setExtraSlots((n) => n + 1)}>
           + Añadir serie
         </button>
+        {removable && (
+          <button className="btn small ghost" onClick={removeRow}>
+            − Quitar serie extra
+          </button>
+        )}
         <span className="muted">
           Descanso {clock(restFor(exercise))} entre series.{' '}
           {anyLogged && 'Toca ✓ para deshacer. '}
