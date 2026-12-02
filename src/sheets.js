@@ -37,7 +37,7 @@ export function parseAppTabs({ sets = [], partner = [], bodyweight = [], notes =
         id: String(r[0]), date, day: r[2] || 'A', exercise: canonical(r[3]),
         set: parseInt(r[4], 10) || 1, reps: parseInt(r[5], 10), weight: num(r[6]) ?? 0,
         rir: num(r[7]), block: r[8] || null, rotation: num(r[9]),
-        comment: r[10] || null, source: 'app',
+        comment: r[10] || null, loggedAt: r[11] || null, source: 'app',
       }))
       .filter((r) => !isNaN(r.reps)),
 

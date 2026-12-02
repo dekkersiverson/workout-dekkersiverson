@@ -31,6 +31,7 @@ móvil ──GET ?codigo=… / POST──▶ Apps Script (Code.gs) ──▶ Hoj
 | Incremento de carga y músculos de cada ejercicio | `src/exercises.js` → `EXERCISE_META` (obligatorio para cada ejercicio nuevo) |
 | Bloques, fecha de inicio, notas de cada bloque | `src/mesocycles.js` |
 | Peso, objetivo, proteína (pantalla Cuerpo) | `src/config.js` → `BODY_PARAMS` |
+| Descanso entre series y entre ejercicios | `src/rest.js` → `REST_SECONDS` (por `type`) y `SHARED` (cuándo dos ejercicios comparten músculo) |
 
 Cambiar el nombre de un ejercicio parte su historial: añade el nombre viejo a
 `ALIASES` en `src/exercises.js` apuntando al nuevo.

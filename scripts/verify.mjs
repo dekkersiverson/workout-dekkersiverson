@@ -6,6 +6,7 @@ import { PROGRAM, DAY_ORDER, nextDayAfter, SYNC_CONFIG, setAccessCode } from '..
 import { canonical, metaFor, ALIASES, EXERCISE_META, MUSCLES, MUSCLE_ORDER, MUSCLE_TARGETS } from '../src/exercises.js';
 import { BLOCKS, mesocycleState, rotationSpec, PROGRAM_START, TOTAL_PLANNED_SESSIONS } from '../src/mesocycles.js';
 import { prescribe } from '../src/progression.js';
+import { nextUp, sharedMuscles, restFor, clock } from '../src/rest.js';
 import { byExercise, smoothSeries, weeklyLoad, toSessions } from '../src/analysis.js';
 import { parseAppTabs } from '../src/sheets.js';
 import {
@@ -149,6 +150,31 @@ check('el cuello progresa de 1,25 en 1,25 kg', neckUp.status === 'increase' && n
 const cuff = PROGRAM.A.exercises.find((e) => e.name === 'Rotación externa en polea');
 check('la rotación externa no persigue carga', prescribe({ exercise: cuff, exerciseIndex: 4, history: {}, ...mid }).untracked);
 
+// ── 5b. Descanso ──────────────────────────────────────────────────────────
+console.log('\nDescanso');
+const diaC = PROGRAM.C.exercises.map((e) => ({ ...e }));
+const serie = (exercise, set, loggedAt) => ({ exercise, set, reps: 10, weight: 40, loggedAt });
+check('compuestos 2:30, aislamiento 1:30, accesorios 1:00',
+  [restFor({ type: 'Compound' }), restFor({ type: 'Isolation' }), restFor({ type: 'Accessory' })].map(clock).join(' ') === '2:30 1:30 1:00');
+const t0 = '2026-12-02T08:00:00.000Z';
+const mitad = nextUp(diaC, [serie('Prensa', 1, t0)]);
+check('a mitad de ejercicio, la siguiente serie espera el descanso completo',
+  mitad.exercise.name === 'Prensa' && mitad.set === 2 && mitad.seconds === 150 && mitad.since === t0, JSON.stringify(mitad));
+const trasPrensa = nextUp(diaC, [1, 2, 3].map((n) => serie('Prensa', n, `2026-12-02T08:0${n}:00.000Z`)));
+check('prensa → remo no comparten nada: cambio de máquina, sin cuenta atrás',
+  trasPrensa.exercise.name === 'Remo en polea sentado' && trasPrensa.between && trasPrensa.seconds === 0, JSON.stringify(trasPrensa));
+const sinSolape = DAY_ORDER.flatMap((d) => PROGRAM[d].exercises.slice(1).map((e, i) => [PROGRAM[d].exercises[i].name, e.name]))
+  .filter(([a, b]) => sharedMuscles(a, b).length);
+check('el programa ya alterna grupos: ningún par consecutivo comparte músculo', sinSolape.length === 0, JSON.stringify(sinSolape));
+const remoYFace = [{ name: 'Remo en polea sentado', type: 'Compound', sets: 3 }, { name: 'Face pulls', type: 'Isolation', sets: 3 }];
+const aFace = nextUp(remoYFace, [1, 2, 3].map((n) => serie('Remo en polea sentado', n, `2026-12-02T08:0${n}:00.000Z`)));
+check('si se reordena y comparten músculo, espera el mayor de los dos descansos',
+  aFace.exercise.name === 'Face pulls' && aFace.shared.join() === 'Deltoide posterior' && aFace.seconds === 150, JSON.stringify(aFace));
+check('lo incidental no cuenta: la sentadilla no retrasa el curl femoral', sharedMuscles('Sentadilla con barra', 'Curl femoral').length === 0);
+check('nada que cronometrar antes de la primera serie guardada en la app', nextUp(diaC, [{ exercise: 'Prensa', set: 1 }]) === null);
+const todo = diaC.flatMap((e) => Array.from({ length: e.sets }, (_, i) => serie(e.name, i + 1, `2026-12-02T09:${String(i).padStart(2, '0')}:00.000Z`)));
+check('nada que cronometrar con la sesión terminada', nextUp(diaC, todo) === null);
+
 // ── 6. Lectura de la hoja ─────────────────────────────────────────────────
 console.log('\nLectura de la hoja');
 const parsed = parseAppTabs({
@@ -167,6 +193,7 @@ check('alias resuelto al leer', parsed.sets[1].exercise === 'Sentadilla con barr
 check('los accesorios a 0 kg se leen', parsed.sets[2].weight === 0);
 check('pestañas ausentes → vacías', parseAppTabs({}).notes.length === 0);
 check('sesiones con su mujer leídas', parsed.partner[0].hardness === 3);
+check('las series leídas conservan su hora de registro', parsed.sets[0].loggedAt === '2026-11-23T10:00:00Z');
 
 // ── 7. Código de acceso ───────────────────────────────────────────────────
 console.log('\nCódigo de acceso');

@@ -5,12 +5,13 @@
 // olvida.
 //
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { PROGRAM, nextDayAfter } from '../config.js';
 import { prescribe, STATUS_STYLE } from '../progression.js';
 import { setBonus } from '../mesocycles.js';
 import { today as todayIso, daysAgo } from '../analysis.js';
 import { addSet, addSets, removeSet, addPartnerSession, saveNote, noteFor } from '../store.js';
+import { nextUp, restFor, clock } from '../rest.js';
 import { Pill, Track } from '../ui.jsx';
 
 function BlockHeader({ meso }) {
@@ -126,6 +127,7 @@ function SetLogger({ exercise, prescription, loggedSets, day, block, spec, onLog
           + Añadir serie
         </button>
         <span className="muted">
+          Descanso {clock(restFor(exercise))} entre series.{' '}
           {anyLogged && 'Toca ✓ para deshacer. '}
           {rowCount > prescription.sets && 'Las series extra suman volumen y nunca cuentan en contra.'}
         </span>
@@ -159,12 +161,12 @@ function AccessoryLogger({ exercise, prescription, loggedSets, day, block, spec,
         style={done ? { background: 'var(--good-bg)', color: 'var(--good)' } : undefined}>
         {done ? `✓ Hecho: ${loggedSets.length} × ${prescription.targetReps}. Toca para borrar` : `Marcar ${prescription.sets} × ${prescription.targetReps} como hecho`}
       </button>
+      <span className="muted">Descanso {clock(restFor(exercise))} entre series.</span>
     </div>
   );
 }
 
-function ExerciseCard({ exercise, index, history, block, spec, loggedSets, day, onLogged }) {
-  const p = prescribe({ exercise, exerciseIndex: index, history, block, spec });
+function ExerciseCard({ exercise, index, prescription: p, block, spec, loggedSets, day, onLogged }) {
   const style = STATUS_STYLE[p.status] || STATUS_STYLE.hold;
   const bonus = setBonus(block, spec, index);
 
@@ -248,6 +250,55 @@ function SessionNote({ date, day, block, onSaved }) {
   );
 }
 
+// Cuenta desde que se guardó la última serie, no con un intervalo en marcha,
+// así sigue siendo correcto tras bloquear la pantalla o salir de la app.
+// Pasado un cuarto de hora la sesión ya ha seguido adelante y se oculta.
+const STALE_SECONDS = 15 * 60;
+
+function RestBar({ next }) {
+  const [now, setNow] = useState(() => Date.now());
+  // Vibra una vez cuando una cuenta atrás en marcha llega a cero: no al volver
+  // a abrir la app mucho después, ni cuando una serie corta el descanso.
+  // Solo Android: iOS no tiene API de vibración.
+  const armed = useRef(false);
+  const since = next?.since;
+  useEffect(() => {
+    armed.current = false;
+    if (!since) return undefined;
+    setNow(Date.now());
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, [since]);
+
+  const elapsed = since ? (now - Date.parse(since)) / 1000 : 0;
+  const remaining = next ? next.seconds - elapsed : 0;
+
+  useEffect(() => {
+    if (remaining > 0) armed.current = true;
+    else if (armed.current) { armed.current = false; navigator.vibrate?.(200); }
+  }, [since, remaining > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!next || elapsed > STALE_SECONDS) return null;
+
+  const resting = remaining > 0;
+  const name = next.exercise.name;
+  const what = !next.between
+    ? `Serie ${next.set} de ${name}`
+    : next.shared.length
+      ? `Siguiente: ${name} · comparte ${next.shared.join(', ').toLowerCase()}`
+      : `Siguiente: ${name} · nada en común, empieza al estar listo`;
+
+  return (
+    <div className={`rest-bar${resting ? '' : ' ready'}`} role="timer" aria-live="off">
+      <div className="grow" style={{ minWidth: 0 }}>
+        <div className="label">{resting ? 'Descanso' : next.seconds ? 'Descansado' : 'Cambio'}</div>
+        <div className="rest-what">{what}</div>
+      </div>
+      <div className="rest-clock">{resting ? clock(remaining) : next.seconds ? 'Ya' : '→'}</div>
+    </div>
+  );
+}
+
 export default function Today({ meso, day, history, data, partner, lastSessionDate, onToast }) {
   const iso = todayIso();
   const plan = PROGRAM[day];
@@ -259,6 +310,10 @@ export default function Today({ meso, day, history, data, partner, lastSessionDa
     (byExerciseToday[r.exercise] ||= []).push(r);
   }
   for (const list of Object.values(byExerciseToday)) list.sort((a, b) => a.set - b.set);
+
+  const prescriptions = plan.exercises.map((exercise, i) =>
+    prescribe({ exercise, exerciseIndex: i, history, block, spec }));
+  const next = nextUp(plan.exercises.map((e, i) => ({ ...e, sets: prescriptions[i].sets })), loggedToday);
 
   const yesterday = daysAgo(1);
   const recentPartner = partner.find((g) => g.date === iso || g.date === yesterday);
@@ -332,13 +387,15 @@ export default function Today({ meso, day, history, data, partner, lastSessionDa
         </div>
       )}
 
+      <RestBar next={next} />
+
       <div className="stack">
         {plan.exercises.map((exercise, i) => (
           <ExerciseCard
             key={exercise.name + i}
             exercise={exercise}
             index={i}
-            history={history}
+            prescription={prescriptions[i]}
             block={block}
             spec={spec}
             day={day}
